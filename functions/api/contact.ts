@@ -316,43 +316,6 @@ function refererPath(request: Request) {
   }
 }
 
-// Not secrets. Only requests to the live domain send the copy, so previews and
-// local runs never add leads to the NexoServe dashboard.
-const NEXOSERVE_LEADS_URL = 'https://polite-crocodile-120.convex.site/api/contact-message'
-const NEXOSERVE_GBP_ID = 'qh7de5bj2c6vwxpbzkghp1nj898h7qek'
-const LIVE_HOSTS = ['metroglasspro.com', 'www.metroglasspro.com']
-
-// Copy of an accepted lead for the NexoServe dashboard. The Resend email stays the
-// owner's notification; NexoServe owner emails are off for this business.
-async function sendLeadCopy(requestId: string, submission: Submission, pagePath: string, photoCount: number) {
-  const details = buildRows(submission)
-    .filter(([label]) => !['Name', 'Phone', 'Email', 'Service', 'Message'].includes(label))
-    .map(([label, value]) => `${label}: ${value}`)
-  if (photoCount) details.push(`Photos: ${photoCount} attached to the email`)
-  try {
-    const response = await fetch(NEXOSERVE_LEADS_URL, {
-      method: 'POST',
-      signal: AbortSignal.timeout(10000),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        gbpId: NEXOSERVE_GBP_ID,
-        fullName: submission.name,
-        email: submission.email,
-        phone: submission.phone,
-        message: [submission.message, details.join('\n')].filter(Boolean).join('\n\n'),
-        service: submission.service,
-        source: 'contact',
-        pagePath: pagePath || undefined,
-      }),
-    })
-    const result = await response.json().catch(() => null) as { id?: unknown } | null
-    // 422 = no valid US phone; quarantined = held by the NexoServe spam filter. The email above still delivered both.
-    console.info(JSON.stringify({ event: 'nexoserve_lead', requestId, status: response.status, accepted: response.ok, quarantined: result?.id === 'received' }))
-  } catch {
-    console.error(JSON.stringify({ event: 'nexoserve_lead', requestId, accepted: false, reason: 'network_or_timeout' }))
-  }
-}
-
 function mailConfigured(env: Env) {
   return Boolean(env.RESEND_API_KEY?.trim() && isValidEmail(env.CONTACT_TO_EMAIL || '') && isValidEmail(env.CONTACT_FROM_EMAIL || '') && !env.CONTACT_FROM_EMAIL?.endsWith('@resend.dev'))
 }
@@ -486,13 +449,6 @@ export const onRequestPost = async ({ request, env, waitUntil }: PagesContext) =
     await recordContactNotification(db, requestId, accepted)
   } catch {
     console.error(JSON.stringify({ event: 'contact_inquiry', requestId, reason: 'notification_status_unavailable' }))
-  }
-
-  if (LIVE_HOSTS.includes(hostname)) {
-    const copy = sendLeadCopy(requestId, submission, refererPath(request), attachments.length)
-    // Like the confirmation, the dashboard copy cannot turn an accepted lead into a failed submission.
-    if (waitUntil) waitUntil(copy)
-    else await copy
   }
 
   if (accepted && submission.email && env.CONTACT_CUSTOMER_CONFIRMATIONS === 'true') {
