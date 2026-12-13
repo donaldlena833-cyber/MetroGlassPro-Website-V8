@@ -21,7 +21,7 @@ All three stories were reviewed in Chrome at 1280x900 and 390x844 using an isola
 
 Each article has a relevant service, editable scope and photo checklist. Editing the local Astoria scope updates the email draft while retaining its public article URL. Local form availability is deliberately false to review truthful email/text fallback; no draft opened or sent. Production availability and live behavior are separate checks; no production test inquiry, call, text or POST is performed.
 
-Preserves PR30–32 accepted-lead NexoServe copy and live call-click tracking, including call +1 929 755 7176 and photo text +1 332 999 3846. The new articles add only public context to the existing estimate flow. Existing consent requirements and delivery-state guards remain; private form data is not added to analytics. Call/text links are read without activating them, and no qualified lead is inferred from a click, draft or availability response.
+The articles add public context to the estimate form. Calls and photo texts use +1 332 999 3846. Existing consent requirements and email delivery checks apply.
 
 ## Technical review
 
